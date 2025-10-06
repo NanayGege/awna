@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Grade Dashboard</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f3f6fb;
+      color: #333;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      padding: 30px;
+    }
+    h1 {
+      text-align: center;
+      color: #1e40af;
+    }
+    input {
+      padding: 10px;
+      width: 260px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      background-color: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #1d4ed8;
+    }
+    .status {
+      margin-left: 10px;
+      color: #666;
+    }
+    .info-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+    .card {
+      background: #f1f5ff;
+      border-left: 5px solid #2563eb;
+      padding: 14px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .card h3 {
+      margin: 0;
+      color: #1e3a8a;
+      font-size: 1.1em;
+    }
+    .card p {
+      margin: 6px 0 0;
+      font-size: 1em;
+      font-weight: bold;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 25px;
+    }
+    th, td {
+      padding: 8px;
+      border: 1px solid #e2e8f0;
+      text-align: left;
+    }
+    th {
+      background: #2563eb;
+      color: #fff;
+    }
+    td {
+      background: #fafafa;
+    }
+    .highlight-red {
+      color: #dc2626;
+      font-weight: bold;
+    }
+    .highlight-green {
+      color: #16a34a;
+      font-weight: bold;
+    }
+    .no-data {
+      color: #dc2626;
+      font-weight: bold;
+      margin-top: 20px;
+    }
+    .print-btn {
+      float: right;
+      margin-top: 10px;
+      background-color: #059669;
+    }
+    .print-btn:hover {
+      background-color: #047857;
+    }
+
+    /* Print mode: hide unnecessary buttons/inputs */
+    @media print {
+      input, button, #status {
+        display: none !important;
+      }
+      body {
+        background: #fff;
+      }
+      .container {
+        box-shadow: none;
+        padding: 10px;
+      }
+      th {
+        background: #e2e8f0;
+        color: #000;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>🏫 Student Grade Dashboard</h1>
+    <p>Enter your Student ID to view your records.</p>
+
+    <div>
+      <input id="studentId" placeholder="Enter Student ID (e.g. 1001)" />
+      <button onclick="lookup()">View Grades</button>
+      <button class="print-btn" onclick="printReport()">🖨️ Print Report</button>
+      <span id="status" class="status"></span>
+    </div>
+
+    <div id="summary" class="info-cards"></div>
+    <div id="details"></div>
+  </div>
+
+  <script>
+    // Replace with your Apps Script Web App URL
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxSa7FPBoftIOEkoMxR-5XYSRvuDHx0XOHyfaJmmm336ZVLclGqNoNJVOedzbCKClz_/exec";
+
+    async function lookup() {
+      const id = document.getElementById('studentId').value.trim();
+      const status = document.getElementById('status');
+      const summary = document.getElementById('summary');
+      const details = document.getElementById('details');
+      summary.innerHTML = '';
+      details.innerHTML = '';
+      status.textContent = '';
+
+      if (!id) {
+        status.textContent = "Please enter a Student ID.";
+        return;
+      }
+
+      status.textContent = "Loading...";
+
+      try {
+        const res = await fetch(`${SCRIPT_URL}?id=${encodeURIComponent(id)}`);
+        const data = await res.json();
+
+        if (data.error) {
+          details.innerHTML = `<p class='no-data'>${data.error}</p>`;
+          status.textContent = '';
+          return;
+        }
+
+        const records = data.records || [];
+        if (records.length === 0) {
+          details.innerHTML = `<p class='no-data'>No records found.</p>`;
+          status.textContent = '';
+          return;
+        }
+
+        const first = records[0];
+        const name = data.student || first["Student Name"] || "";
+        const payment = first["Payment"] || "";
+        const balance = first["Balance"] || "";
+        const remarks = first["Remarks"] || "";
+
+        // Show summary
+        summary.innerHTML = `
+          <div class="card"><h3>Student Name</h3><p>${name}</p></div>
+          <div class="card"><h3>Student ID</h3><p>${data.id}</p></div>
+          <div class="card"><h3>Payment</h3><p>${payment}</p></div>
+          <div class="card"><h3>Balance</h3><p class="${balance > 0 ? 'highlight-red' : 'highlight-green'}">${balance}</p></div>
+          <div class="card"><h3>Remarks</h3><p>${remarks}</p></div>
+        `;
+
+        // Build detailed table
+        const headers = Object.keys(first);
+        let html = `<table><thead><tr>`;
+        headers.forEach(h => html += `<th>${escapeHtml(h)}</th>`);
+        html += `</tr></thead><tbody>`;
+        records.forEach(row => {
+          html += `<tr>`;
+          headers.forEach(h => html += `<td>${escapeHtml(row[h] || '')}</td>`);
+          html += `</tr>`;
+        });
+        html += `</tbody></table>`;
+        details.innerHTML = html;
+
+        status.textContent = '';
+      } catch (err) {
+        console.error(err);
+        status.textContent = 'Error loading data.';
+      }
+    }
+
+    function escapeHtml(s) {
+      return s ? s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : '';
+    }
+
+    function printReport() {
+      const studentName = document.querySelector('#summary .card:nth-child(1) p')?.innerText || '';
+      const id = document.getElementById('studentId').value;
+      if (!studentName || !id) {
+        alert('Please search for a student record before printing.');
+        return;
+      }
+      window.print();
+    }
+  </script>
+</body>
+</html>
